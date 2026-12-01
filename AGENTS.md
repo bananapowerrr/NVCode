@@ -25,6 +25,24 @@ bash scripts/ci_smoke.sh
 
 Inspect the repository's actual CI workflows before assuming a command is required or available. If a command cannot run in the current environment, report that explicitly.
 
+
+## Architecture lint (deslop-please)
+
+Structural checks for module cycles, tangles, field leaks, and wide directories:
+
+```bash
+deslop-please --lang python
+```
+
+Rules for agents:
+
+- `module-cycle` and `tangle` must be fixed from first principles (break the dependency), not by mechanical import shuffling that only hides the report.
+- `field-leak` on public dataclasses / DTOs is acceptable when the fields are the contract; fix cross-module access to private UI/runtime state.
+- `wide-directory` and bulk `tests/` noise may live in `.deslop-please.allow` until a deliberate package split.
+- After non-trivial module moves, re-run deslop-please and keep new cycles out of main.
+
+Install: binary from [deslop-please releases](https://github.com/deterministic-machines/deslop-please/releases) or `cargo install deslop-please` (Rust 1.85+).
+
 ## Architecture map
 
 - Runtime and task execution: `src/core/`
