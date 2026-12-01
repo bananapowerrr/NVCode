@@ -26,7 +26,8 @@ from __future__ import annotations
 from typing import Any
 import re
 
-from core.tasks import STATES
+# Canonical task status set (single source of truth for contract + FSM).
+STATES = {"PENDING", "CLAIMED", "PROCESSING", "VERIFYING", "DONE", "ERROR", "DEFERRED"}
 
 REQUIRED_KEYS = ("id", "message")
 _SAFE_TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
