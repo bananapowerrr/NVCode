@@ -32,7 +32,7 @@ def handle_chat_command(host, cmd: str) -> bool:
         )
         return True
     if c == "/clear":
-        host.chat._clear_history()
+        host.chat.clear_history()
         return True
 
     if c in ("/compose", "/composer"):
