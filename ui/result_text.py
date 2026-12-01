@@ -1,8 +1,8 @@
-# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*
 """Human-readable task result strings for chat UI (no GUI deps).
 
 FC-07: prefer TaskResult product contract when present; fall back to nested dict.
-Day-4: prefer chat_messages terminal formatting when available.
+Day-4: terminal formatting lives in chat_messages (no reverse import).
 """
 from __future__ import annotations
 
@@ -35,17 +35,7 @@ def extract_result_text(data: dict[str, Any] | None) -> str:
     if isinstance(data.get("result"), str) and data["result"].strip():
         return data["result"].strip()[:2000]
 
-    # Day-4: unified chat block for clear terminal statuses
-    try:
-        st = str(data.get("status") or data.get("_state") or "").lower()
-        if st in ("done", "error", "errors", "failed"):
-            from ui.chat_messages import format_terminal_for_chat
-
-            block = format_terminal_for_chat(data)
-            if block and len(block) > 5:
-                return block[:1200]
-    except Exception:
-        pass
+    # Day-4 terminal formatting moved out to avoid chat_messages ↔ result_text cycle
 
     # Product contract first (FC-01…07)
     try:
