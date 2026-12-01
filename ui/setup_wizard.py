@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*
 """Setup Wizard — первый запуск для массового пользователя (RU).
 
 Шаги:
@@ -24,8 +24,8 @@ def wizard_needed(cfg: dict | None = None) -> bool:
     """True если мастер ещё не завершён."""
     if cfg is None:
         try:
-            from ui.main_window import _load_ui_cfg
-            cfg = _load_ui_cfg()
+            from app.ui_config import load_ui_cfg
+            cfg = load_ui_cfg()
         except Exception:
             cfg = {}
     if not isinstance(cfg, dict):
@@ -39,11 +39,11 @@ def wizard_needed(cfg: dict | None = None) -> bool:
 
 def mark_setup_complete(extra: dict | None = None) -> None:
     try:
-        from ui.main_window import _load_ui_cfg, _save_ui_cfg
+        from app.ui_config import update_ui_cfg
         data = {"setup_complete": True, "preset_hint": "beginner_ru", "auto_start_dispatcher": True, "auto_start_once": True}
         if extra:
             data.update(extra)
-        _save_ui_cfg(data)
+        update_ui_cfg(data)
     except Exception:
         pass
 
@@ -170,8 +170,8 @@ class SetupWizard(ctk.CTkToplevel if ctk else object):  # type: ignore
                 if tips:
                     text += "\n\n" + tips[0]
             self._runtime_status.set(text[:1500])
-        except Exception as exc:
-            self._runtime_status.set(f"Не удалось проверить: {exc}")
+        except Exception as exp:
+            self._runtime_status.set(f"Не удалось проверить: {exp}")
 
     def _step_model(self) -> None:
         ctk.CTkLabel(
@@ -201,8 +201,8 @@ class SetupWizard(ctk.CTkToplevel if ctk else object):  # type: ignore
                 stderr=subprocess.DEVNULL,
             )
             self._runtime_status.set("Запущено: ollama pull qwen2.5-coder:7b (смотрите терминал Ollama)")
-        except Exception as exc:
-            self._runtime_status.set(f"Не удалось запустить pull: {exc}")
+        except Exception as exp:
+            self._runtime_status.set(f"Не удалось запустить pull: {exp}")
 
 
     def _step_profile(self) -> None:
