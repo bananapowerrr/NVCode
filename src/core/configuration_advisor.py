@@ -176,7 +176,7 @@ def advise_configuration(
         if report.hardware.ram_gb and report.hardware.ram_gb < 8:
             warnings.append("RAM < 8 GB — локальный 7B может не влезть.")
     else:
-        if not report.providers_reachable.get("ollama") and not report.providers_reachable.get("lmstudio"):
+        if not report.has_local_runtime():
             steps.append("Запустите Ollama (`ollama serve`) или LM Studio local server.")
             steps.append("Установите модели: `ollama pull qwen2.5-coder:7b` и `ollama pull qwen2.5:1.5b-instruct`.")
         code = by_role.get("code")
