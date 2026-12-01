@@ -174,6 +174,7 @@ class SettingsPanel(ctk.CTkFrame):
             out.append(item)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
+            # preserve header comments roughly
             body = yaml.safe_dump(out, allow_unicode=True, sort_keys=False)
             header = (
                 "# AgentBus workers registry (edited via UI)\n"
@@ -220,6 +221,9 @@ class SettingsPanel(ctk.CTkFrame):
         )
 
         def save_ui():
+            # Раньше здесь был path.write_text(safe_dump(payload)) — полная
+            # перезапись файла: сохранение контекста стирало тему, layout,
+            # язык и все прочие настройки. Теперь мержим через _save_ui_cfg.
             try:
                 from app.ui_config import update_ui_cfg as _save_ui_cfg
                 _save_ui_cfg({
@@ -415,37 +419,95 @@ class SettingsPanel(ctk.CTkFrame):
         self._ro_banner(parent, "presets")
         frame = ctk.CTkFrame(parent, fg_color="transparent")
         frame.pack(fill="both", expand=True, padx=12, pady=12)
-        ctk.CTkLabel(frame, text="Пресеты feature flags (только просмотр)", font=ctk.CTkFont(weight="bold")).pack(anchor="w")
         try:
-            from core.feature_flags import list_presets
-            for p in list_presets() or []:
-                ctk.CTkLabel(frame, text=f"• {p.get('name')}: {p.get('description') or ''}", anchor="w").pack(fill="x", pady=2)
+            from core.feature_flags import list_presets, apply_preset
+            presets = list_presets() or []
         except Exception as e:
             ctk.CTkLabel(frame, text=f"presets: {e}").pack(anchor="w")
+            return
+        if not presets:
+            ctk.CTkLabel(frame, text="Пресеты не найдены (config/feature_presets.yaml)").pack(anchor="w")
+            return
+        for p in presets:
+            name = p.get("name") or "?"
+            desc = p.get("description") or ""
+            row = ctk.CTkFrame(frame, fg_color="transparent")
+            row.pack(fill="x", pady=4)
+            ctk.CTkLabel(row, text=f"{name}: {desc}", anchor="w").pack(side="left", fill="x", expand=True)
 
-    def _build_about_tab(self, parent):
+    def _build_agent_behavior_section(self, parent):
         frame = ctk.CTkFrame(parent, fg_color="transparent")
         frame.pack(fill="both", expand=True, padx=12, pady=12)
+        ctk.CTkLabel(frame, text="Профиль агента", font=ctk.CTkFont(weight="bold")).pack(anchor="w")
+        try:
+            from app.agent_behavior import list_profiles, get_profile, apply_profile
+            profiles = list_profiles() or []
+            current = get_profile()
+        except Exception as e:
+            ctk.CTkLabel(frame, text=str(e)).pack(anchor="w")
+            return
+        var = ctk.StringVar(value=str(current or "auto"))
+        for p in profiles:
+            pid = p.get("id") or "auto"
+            label = p.get("label") or pid
+            hint = p.get("hint") or ""
+            ctk.CTkRadioButton(
+                frame, text=f"{label} — {hint}", variable=var, value=pid,
+                command=lambda v=pid: self._apply_agent_profile(v),
+            ).pack(anchor="w", pady=2)
+
+    def _apply_agent_profile(self, profile_id: str) -> None:
+        try:
+            from app.agent_behavior import apply_profile
+            apply_profile(profile_id)
+            self._set_status(f"Профиль: {profile_id}")
+        except Exception as e:
+            self._set_status(str(e), ok=False)
+
+    def _build_about_tab(self, parent) -> None:
+        """UPDATE-001C: version + check for updates (no self-install)."""
+        self._ro_banner(parent, tab_key="about")
+        ctk.CTkLabel(
+            parent, text="NVCode", font=ctk.CTkFont(size=18, weight="bold")
+        ).pack(anchor="w", padx=20, pady=(16, 4))
         try:
             from app.version import VERSION, BUILD
-            ctk.CTkLabel(frame, text=f"NVCode {VERSION}", font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w")
-            ctk.CTkLabel(frame, text=f"build {BUILD}", text_color="gray").pack(anchor="w")
+            ctk.CTkLabel(parent, text=f"Версия {VERSION} · build {BUILD}").pack(anchor="w", padx=20)
         except Exception:
-            ctk.CTkLabel(frame, text="NVCode").pack(anchor="w")
+            ctk.CTkLabel(parent, text="Версия неизвестна").pack(anchor="w", padx=20)
+        try:
+            from app.update_checker import check_for_updates
+            def _check():
+                try:
+                    info = check_for_updates()
+                    self._set_status(str(info)[:200] if info else "Обновлений нет")
+                except Exception as e:
+                    self._set_status(str(e), ok=False)
+            ctk.CTkButton(parent, text="Проверить обновления", command=_check).pack(anchor="w", padx=20, pady=12)
+        except Exception:
+            pass
+        ctk.CTkLabel(
+            parent,
+            text="Локальный runtime · без обязательного облака · данные остаются у вас",
+            text_color="gray",
+            font=ctk.CTkFont(size=11),
+        ).pack(anchor="w", padx=20, pady=8)
 
     def _build_night_tab(self, parent):
         self._ro_banner(parent, "night")
         frame = ctk.CTkFrame(parent, fg_color="transparent")
         frame.pack(fill="both", expand=True, padx=12, pady=12)
-        ctk.CTkLabel(frame, text="Ночной режим — только просмотр. Настройки в config/night_policy.", text_color="gray").pack(anchor="w")
-
-    def _build_agent_behavior_section(self, parent):
-        frame = ctk.CTkFrame(parent, fg_color="transparent")
-        frame.pack(fill="both", expand=True, padx=12, pady=12)
-        ctk.CTkLabel(frame, text="Agent behavior (read-only)", font=ctk.CTkFont(weight="bold")).pack(anchor="w")
+        ctk.CTkLabel(frame, text="Ночной режим", font=ctk.CTkFont(weight="bold")).pack(anchor="w")
+        self._night_status = ctk.CTkLabel(frame, text="…", text_color="gray")
+        self._night_status.pack(anchor="w", pady=8)
         try:
-            from app.agent_behavior import get_profile
-            p = get_profile()
-            ctk.CTkLabel(frame, text=f"Текущий профиль: {p}").pack(anchor="w")
-        except Exception as e:
-            ctk.CTkLabel(frame, text=str(e)).pack(anchor="w")
+            from ui.night_notice import format_night_status_line
+            self._night_status.configure(text=format_night_status_line())
+        except Exception:
+            self._night_status.configure(text="Night Mode")
+        ctk.CTkLabel(
+            frame,
+            text="Политика ночного режима — config/night_policy (не из UI).",
+            text_color="gray",
+            font=ctk.CTkFont(size=11),
+        ).pack(anchor="w", pady=8)
