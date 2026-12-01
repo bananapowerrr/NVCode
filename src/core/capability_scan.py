@@ -62,6 +62,11 @@ class CapabilityReport:
     duration_ms: float = 0.0
     scanned_at: float = field(default_factory=time.time)
 
+    def has_local_runtime(self) -> bool:
+        """True if a local LLM endpoint (ollama / lmstudio) is reachable."""
+        pr = self.providers_reachable or {}
+        return bool(pr.get("ollama") or pr.get("lmstudio"))
+
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["hardware"] = self.hardware.to_dict()
