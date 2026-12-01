@@ -1,6 +1,5 @@
 # Existing architectural debt suppressed by `deslop-please --allow`.
 # Fixing an entry here never fails CI; new issues not listed here fail.
-field-leak core.capability_scan.CapabilityReport::providers_reachable
 field-leak core.executor.ExecutionResult::billing_error
 field-leak core.executor.ExecutionResult::loop_error
 field-leak core.executor.ExecutionResult::rate_limit_error
@@ -61,9 +60,6 @@ field-leak skills.meta_decompose.DecomposeResult::error
 field-leak skills.meta_decompose.DecomposeResult::ok
 field-leak skills.meta_decompose.DecomposeResult::source
 field-leak skills.meta_decompose.DecomposeResult::spawned_ids
-field-leak ui.chat_panel.ChatPanel::_pending_ids
-field-leak ui.chat_panel.ChatPanel::input
-field-leak ui.projects_panel.ProjectsPanel::channel_var
 wide-directory scripts/
 wide-directory src/app/
 wide-directory src/core/
@@ -73,4 +69,3 @@ wide-directory src/skills/
 wide-directory src/utils/
 wide-directory tests/
 wide-directory ui/
-long-file ui/main_window.py
