@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*
 """Панель настроек: просмотр + сохранение workers enabled/priority."""
 from __future__ import annotations
 
@@ -82,8 +82,8 @@ class SettingsPanel(ctk.CTkFrame):
                     for n, i in enumerate(raw)
                     if isinstance(i, dict)
                 }
-        except Exception as exc:
-            ctk.CTkLabel(parent, text=f"Ошибка yaml: {exc}").pack(anchor="w", padx=10)
+        except Exception as exp:
+            ctk.CTkLabel(parent, text=f"Ошибка yaml: {exp}").pack(anchor="w", padx=10)
             return
         scroll = ctk.CTkScrollableFrame(parent)
         scroll.pack(fill="both", expand=True, padx=8, pady=8)
@@ -114,8 +114,8 @@ class SettingsPanel(ctk.CTkFrame):
         path = self.root / "config" / "workers.yaml"
         try:
             workers = self._load_yaml(path) or []
-        except Exception as exc:
-            ctk.CTkLabel(parent, text=f"Ошибка yaml: {exc}").pack(anchor="w", padx=10)
+        except Exception as exp:
+            ctk.CTkLabel(parent, text=f"Ошибка yaml: {exp}").pack(anchor="w", padx=10)
             return
         if not isinstance(workers, list):
             ctk.CTkLabel(parent, text="workers.yaml должен быть списком").pack(anchor="w")
@@ -174,7 +174,6 @@ class SettingsPanel(ctk.CTkFrame):
             out.append(item)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            # preserve header comments roughly
             body = yaml.safe_dump(out, allow_unicode=True, sort_keys=False)
             header = (
                 "# AgentBus workers registry (edited via UI)\n"
@@ -182,8 +181,8 @@ class SettingsPanel(ctk.CTkFrame):
             )
             path.write_text(header + body, encoding="utf-8")
             self._set_status(f"Сохранено: {path}", ok=True)
-        except Exception as exc:
-            self._set_status(f"Ошибка записи: {exc}", ok=False)
+        except Exception as exp:
+            self._set_status(f"Ошибка записи: {exp}", ok=False)
 
     def _build_context_tab(self, parent):
         self._ro_banner(parent, "context")
@@ -195,7 +194,7 @@ class SettingsPanel(ctk.CTkFrame):
             except Exception:
                 data = {}
         try:
-            from ui.main_window import _load_ui_cfg as _load_all_ui
+            from app.ui_config import load_ui_cfg as _load_all_ui
             merged = _load_all_ui()
             if isinstance(merged, dict):
                 data.update(merged)
@@ -221,11 +220,8 @@ class SettingsPanel(ctk.CTkFrame):
         )
 
         def save_ui():
-            # Раньше здесь был path.write_text(safe_dump(payload)) — полная
-            # перезапись файла: сохранение контекста стирало тему, layout,
-            # язык и все прочие настройки. Теперь мержим через _save_ui_cfg.
             try:
-                from ui.main_window import _save_ui_cfg
+                from app.ui_config import update_ui_cfg as _save_ui_cfg
                 _save_ui_cfg({
                     "context_tokens": int(ctx_var.get()),
                     "max_files": int(files_var.get()),
@@ -234,8 +230,8 @@ class SettingsPanel(ctk.CTkFrame):
                     "theme": data.get("theme", "dark"),
                 })
                 self._set_status("Сохранено: .agentbus/ui.yaml", ok=True)
-            except Exception as exc:
-                self._set_status(str(exc), ok=False)
+            except Exception as exp:
+                self._set_status(str(exp), ok=False)
 
         ctk.CTkButton(parent, text="Сохранить ui.yaml", command=save_ui).pack(pady=16)
 
@@ -246,8 +242,8 @@ class SettingsPanel(ctk.CTkFrame):
         try:
             if path.is_file():
                 text = path.read_text(encoding="utf-8")
-        except Exception as exc:
-            ctk.CTkLabel(parent, text=f"Ошибка: {exc}").pack(anchor="w", padx=10)
+        except Exception as exp:
+            ctk.CTkLabel(parent, text=f"Ошибка: {exp}").pack(anchor="w", padx=10)
             return
         box = ctk.CTkTextbox(parent, height=280)
         box.pack(fill="both", expand=True, padx=10, pady=8)
@@ -281,8 +277,8 @@ class SettingsPanel(ctk.CTkFrame):
                 from safety.language_guard import set_agent_language
                 set_agent_language(lang, persist=True)
                 self._set_status(_t("lang_saved", default="Язык сохранён: {lang}", lang=lang), ok=True)
-            except Exception as exc:
-                self._set_status(str(exc), ok=False)
+            except Exception as exp:
+                self._set_status(str(exp), ok=False)
 
         menu = ctk.CTkOptionMenu(
             parent,
@@ -370,7 +366,7 @@ class SettingsPanel(ctk.CTkFrame):
         frame = ctk.CTkFrame(parent, fg_color="transparent")
         frame.pack(fill="both", expand=True, padx=12, pady=12)
         try:
-            from ui.main_window import _load_ui_cfg, _save_ui_cfg
+            from app.ui_config import load_ui_cfg as _load_ui_cfg, update_ui_cfg as _save_ui_cfg
             cfg = _load_ui_cfg()
         except Exception:
             cfg = {}
@@ -395,7 +391,7 @@ class SettingsPanel(ctk.CTkFrame):
 
         def _save_ui():
             try:
-                from ui.main_window import _save_ui_cfg
+                from app.ui_config import update_ui_cfg as _save_ui_cfg
                 import customtkinter as ctk_mod
                 _save_ui_cfg({
                     "theme": self._theme_var.get(),
@@ -419,192 +415,37 @@ class SettingsPanel(ctk.CTkFrame):
         self._ro_banner(parent, "presets")
         frame = ctk.CTkFrame(parent, fg_color="transparent")
         frame.pack(fill="both", expand=True, padx=12, pady=12)
-        names: list[str] = []
+        ctk.CTkLabel(frame, text="Пресеты feature flags (только просмотр)", font=ctk.CTkFont(weight="bold")).pack(anchor="w")
         try:
-            pdir = self.root / "config" / "presets"
-            if pdir.is_dir():
-                names = sorted(p.stem for p in pdir.glob("*.yaml"))
-        except Exception:
-            pass
-        ctk.CTkLabel(frame, text="Пресеты (только список)", font=ctk.CTkFont(weight="bold")).pack(
-            anchor="w", pady=4
-        )
-        if names:
-            for n in names:
-                ctk.CTkLabel(frame, text=f"· {n}").pack(anchor="w", padx=8)
-        else:
-            ctk.CTkLabel(frame, text="(нет файлов в config/presets)", text_color="gray").pack(anchor="w")
-        ctk.CTkLabel(
-            frame,
-            text="Применение пресета из UI отключено (read-only). Меняйте yaml вручную при необходимости.",
-            text_color="gray",
-            font=ctk.CTkFont(size=11),
-        ).pack(anchor="w", pady=16)
+            from core.feature_flags import list_presets
+            for p in list_presets() or []:
+                ctk.CTkLabel(frame, text=f"• {p.get('name')}: {p.get('description') or ''}", anchor="w").pack(fill="x", pady=2)
+        except Exception as e:
+            ctk.CTkLabel(frame, text=f"presets: {e}").pack(anchor="w")
 
-
-    def _build_agent_behavior_section(self, parent) -> None:
-        """Named profiles — defaults only; does not invent new FSM."""
+    def _build_about_tab(self, parent):
+        frame = ctk.CTkFrame(parent, fg_color="transparent")
+        frame.pack(fill="both", expand=True, padx=12, pady=12)
         try:
-            import customtkinter as ctk
-            from app.agent_behavior import (
-                PROFILE_LABELS,
-                apply_profile,
-                load_agent_behavior,
-                behavior_summary,
-            )
-            frame = ctk.CTkFrame(parent)
-            frame.pack(fill="x", padx=10, pady=10)
-            ctk.CTkLabel(frame, text="Agent / профиль", font=ctk.CTkFont(weight="bold")).pack(anchor="w", padx=8, pady=4)
-            ctk.CTkLabel(frame, text=behavior_summary(), text_color="gray").pack(anchor="w", padx=8)
-            row = ctk.CTkFrame(frame)
-            row.pack(fill="x", padx=8, pady=6)
-            for pid, label in PROFILE_LABELS.items():
-                def _mk(p=pid):
-                    def _apply():
-                        apply_profile(p)
-                        try:
-                            self.master.event_generate("<<AgentBehaviorChanged>>")
-                        except Exception:
-                            pass
-                    return _apply
-                ctk.CTkButton(row, text=label, width=100, command=_mk()).pack(side="left", padx=4)
+            from app.version import VERSION, BUILD
+            ctk.CTkLabel(frame, text=f"NVCode {VERSION}", font=ctk.CTkFont(size=16, weight="bold")).pack(anchor="w")
+            ctk.CTkLabel(frame, text=f"build {BUILD}", text_color="gray").pack(anchor="w")
         except Exception:
-            pass
+            ctk.CTkLabel(frame, text="NVCode").pack(anchor="w")
 
+    def _build_night_tab(self, parent):
+        self._ro_banner(parent, "night")
+        frame = ctk.CTkFrame(parent, fg_color="transparent")
+        frame.pack(fill="both", expand=True, padx=12, pady=12)
+        ctk.CTkLabel(frame, text="Ночной режим — только просмотр. Настройки в config/night_policy.", text_color="gray").pack(anchor="w")
 
-    def _build_about_tab(self, parent) -> None:
-        """UPDATE-001C: version + check for updates (no self-install)."""
-        self._ro_banner(parent, tab_key="about")
-        ctk.CTkLabel(
-            parent,
-            text=_t("about_title", default="О программе / обновления"),
-            font=ctk.CTkFont(size=14, weight="bold"),
-        ).pack(anchor="w", padx=8, pady=(8, 4))
-        self._about_version = ctk.CTkLabel(parent, text="…", text_color="gray")
-        self._about_version.pack(anchor="w", padx=8, pady=2)
-        self._about_detail = ctk.CTkTextbox(parent, height=100, wrap="word")
-        self._about_detail.pack(fill="x", padx=8, pady=6)
-        self._about_detail.insert("1.0", _t("about_hint", default="Проверка только читает release.json. Установка — внешний updater."))
-        self._about_detail.configure(state="disabled")
-
-        def _set_detail(text: str) -> None:
-            self._about_detail.configure(state="normal")
-            self._about_detail.delete("1.0", "end")
-            self._about_detail.insert("1.0", text)
-            self._about_detail.configure(state="disabled")
-
-        def do_check() -> None:
-            self._set_status(_t("about_checking", default="Проверка обновлений…"), ok=True)
-            try:
-                from ui.update_notice import run_update_check, status_line
-
-                # Prefer offline-safe if AGENTBUS_OFFLINE; else network
-                result = run_update_check()
-                self._about_version.configure(text=status_line(result))
-                notice = str(result.get("notice") or "")
-                if notice:
-                    _set_detail(notice)
-                elif result.get("error"):
-                    _set_detail(f"{status_line(result)}\nerror={result.get('error')}")
-                else:
-                    _set_detail(status_line(result) + "\n" + _t("about_up_to_date", default="Обновлений нет."))
-                self._set_status(status_line(result), ok=not bool(result.get("error") and not result.get("manifest_ok")))
-            except Exception as exc:
-                self._set_status(str(exc), ok=False)
-
-        def dismiss() -> None:
-            _set_detail(_t("about_later", default="Напомним позже. Пакет не скачивался."))
-            self._set_status(_t("about_dismissed", default="Отложено"), ok=True)
-
-        row = ctk.CTkFrame(parent, fg_color="transparent")
-        row.pack(fill="x", padx=8, pady=8)
-        ctk.CTkButton(row, text=_t("about_check_btn", default="Проверить обновления"), command=do_check, width=180).pack(side="left", padx=4)
-        ctk.CTkButton(row, text=_t("about_later_btn", default="Позже"), command=dismiss, width=100, fg_color="transparent", border_width=1).pack(side="left", padx=4)
-
-        def do_update_dry() -> None:
-            """UPDATE-001D: write job + launch updater --dry-run (no install)."""
-            try:
-                from ui.update_notice import run_update_check
-                from app.updater_protocol import prepare_and_launch_from_check
-
-                check = run_update_check()
-                if not check.get("update_available"):
-                    self._set_status(_t("about_no_update", default="Нет доступного обновления"), ok=True)
-                    return
-                launched = prepare_and_launch_from_check(check, dry_run=True, wait=True)
-                if launched.get("ok"):
-                    self._set_status(
-                        _t("about_updater_dry", default="Updater dry-run OK (пакет не установлен)"),
-                        ok=True,
-                    )
-                else:
-                    self._set_status(str(launched.get("error") or launched), ok=False)
-            except Exception as exc:
-                self._set_status(str(exc), ok=False)
-
-        ctk.CTkButton(
-            row,
-            text=_t("about_update_dry_btn", default="Обновить (dry-run)"),
-            command=do_update_dry,
-            width=160,
-        ).pack(side="left", padx=4)
-        # initial local version only
+    def _build_agent_behavior_section(self, parent):
+        frame = ctk.CTkFrame(parent, fg_color="transparent")
+        frame.pack(fill="both", expand=True, padx=12, pady=12)
+        ctk.CTkLabel(frame, text="Agent behavior (read-only)", font=ctk.CTkFont(weight="bold")).pack(anchor="w")
         try:
-            from app.version import get_version
-            from ui.update_notice import status_line
-            self._about_version.configure(text=status_line({"current": get_version()}))
-        except Exception:
-            self._about_version.configure(text="AgentBus")
-
-
-    def _build_night_tab(self, parent) -> None:
-        """NIGHT-UI-001: status + morning report (no Runtime start)."""
-        self._ro_banner(parent, tab_key="night")
-        ctk.CTkLabel(
-            parent,
-            text=_t("night_title", default="Ночной режим"),
-            font=ctk.CTkFont(size=14, weight="bold"),
-        ).pack(anchor="w", padx=8, pady=(8, 4))
-        self._night_status = ctk.CTkLabel(parent, text="…", text_color="gray", wraplength=520, justify="left")
-        self._night_status.pack(anchor="w", padx=8, pady=2)
-        self._night_report = ctk.CTkTextbox(parent, height=180, wrap="word")
-        self._night_report.pack(fill="both", expand=True, padx=8, pady=6)
-        self._night_report.insert("1.0", _t("night_hint", default="Статус и утренний отчёт. Запуск цикла — через Runtime/autopilot, не из этой вкладки."))
-        self._night_report.configure(state="disabled")
-
-        def _set_report(text: str) -> None:
-            self._night_report.configure(state="normal")
-            self._night_report.delete("1.0", "end")
-            self._night_report.insert("1.0", text)
-            self._night_report.configure(state="disabled")
-
-        def refresh() -> None:
-            try:
-                from ui.night_notice import night_status_snapshot, format_night_status_line, morning_report_from_last_run
-
-                snap = night_status_snapshot()
-                self._night_status.configure(text=format_night_status_line(snap))
-                _set_report(morning_report_from_last_run())
-                self._set_status(_t("night_refreshed", default="Night status обновлён"), ok=True)
-            except Exception as exc:
-                self._set_status(str(exc), ok=False)
-
-        row = ctk.CTkFrame(parent, fg_color="transparent")
-        row.pack(fill="x", padx=8, pady=8)
-        ctk.CTkButton(
-            row,
-            text=_t("night_refresh_btn", default="Обновить статус"),
-            command=refresh,
-            width=160,
-        ).pack(side="left", padx=4)
-        ctk.CTkButton(
-            row,
-            text=_t("night_report_btn", default="Утренний отчёт"),
-            command=refresh,
-            width=140,
-        ).pack(side="left", padx=4)
-        try:
-            from ui.night_notice import format_night_status_line
-            self._night_status.configure(text=format_night_status_line())
-        except Exception:
-            self._night_status.configure(text="Night Mode")
+            from app.agent_behavior import get_profile
+            p = get_profile()
+            ctk.CTkLabel(frame, text=f"Текущий профиль: {p}").pack(anchor="w")
+        except Exception as e:
+            ctk.CTkLabel(frame, text=str(e)).pack(anchor="w")
